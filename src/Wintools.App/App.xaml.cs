@@ -21,7 +21,7 @@ public sealed record Backend(
         var admin = new AdminConnection();
         var services = new WindowsServices(admin);
         return new Backend(admin, new VariableService(new RegistryVariables(admin), new VariableStore(dataFolder)),
-            new WindowsStartup(admin, services, dataFolder), services, new WindowsNetwork(admin), new WindowsSsh(admin, services, dataFolder),
+            new WindowsStartup(admin, services, dataFolder), services, new WindowsNetwork(admin), new WindowsSsh(admin, services),
             new WindowsSignIn(admin), new MenuRegistry(admin), new WindowsHostsFile(admin, dataFolder));
     }
 }

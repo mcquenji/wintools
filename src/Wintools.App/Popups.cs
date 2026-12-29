@@ -7,6 +7,9 @@ using Wintools.Core;
 
 namespace Wintools;
 
+/// <summary>Not a mistake, but something to agree to before the same button carries on.</summary>
+public sealed class QuestionException(string message) : WintoolsException(message);
+
 /// <summary>
 /// Menus and dialogs. WinUI puts menus in windows of their own with a desktop acrylic backdrop, which are larger than
 /// the menu and show as a halo around it. Drawn inside the app window, a menu is just its rounded border.
@@ -83,6 +86,10 @@ public static class Popups
         var problem = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false, IsOpen = true, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
         form.Children.Add(problem);
+        var progress = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed };
+        AutomationProperties.SetName(progress, "Working");
+        progress.SizeChanged += (_, _) => progress.StartBringIntoView();
+        form.Children.Add(progress);
         var dialog = CreateDialog(title, new ScrollViewer { Content = form, Padding = new Thickness(0, 0, 16, 0), Margin = new Thickness(0, 0, -16, 0) }, action);
         dialog.Resources["ContentDialogMaxWidth"] = 640.0;
 
@@ -96,6 +103,7 @@ public static class Popups
         problem.SizeChanged += (_, _) => problem.StartBringIntoView();
 
         var isSaving = false;
+        dialog.Closing += (_, e) => e.Cancel |= isSaving;
         dialog.PrimaryButtonClick += async (_, e) =>
         {
             // Turning the button off instead would move the focus to Cancel, which then looks like the main button.
@@ -109,14 +117,20 @@ public static class Popups
             problem.Visibility = Visibility.Collapsed;
             try
             {
-                await save();
+                var saving = save();
+                // Most changes are done before anyone could read a progress bar.
+                if (await Task.WhenAny(saving, Task.Delay(300)) != saving)
+                    progress.Visibility = Visibility.Visible;
+                await saving;
             }
             catch (Exception error)
             {
                 e.Cancel = true;
+                problem.Severity = error is QuestionException ? InfoBarSeverity.Warning : InfoBarSeverity.Error;
                 problem.Message = Errors.Describe(error);
                 problem.Visibility = Visibility.Visible;
             }
+            progress.Visibility = Visibility.Collapsed;
             isSaving = false;
             wait.Complete();
         };

@@ -179,7 +179,8 @@ public static class IndirectString
 /// <summary>Runs command line programs that have no window of their own.</summary>
 public static class Tool
 {
-    public static async Task<(int Code, string Output)> RunAsync(string program, IEnumerable<string> arguments, TimeSpan? timeout = null)
+    public static async Task<(int Code, string Output)> RunAsync(string program, IEnumerable<string> arguments, TimeSpan? timeout = null,
+        string? input = null, IReadOnlyDictionary<string, string>? environment = null)
     {
         var start = new ProcessStartInfo(program)
         {
@@ -191,9 +192,22 @@ public static class Tool
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+            start.Environment[name] = value;
+        if (input is not null)
+            start.StandardInputEncoding = new UTF8Encoding(false);
 
         using var process = Process.Start(start) ?? throw new WintoolsException($"{program} could not be started.");
-        process.StandardInput.Close();
+        try
+        {
+            if (input is not null)
+                await process.StandardInput.WriteAsync(input);
+            process.StandardInput.Close();
+        }
+        catch (IOException)
+        {
+            // It ended without reading everything. Its exit code and output say why.
+        }
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         using var limit = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(30));

@@ -238,13 +238,25 @@ internal sealed class DemoSsh : ISsh
     public Task<string> ReadConfigAsync() => Task.FromResult(_config);
     public Task WriteConfigAsync(string text) => Do(() => _config = text);
     public Task<SshKeyList> GetKeysAsync() => Task.FromResult(new SshKeyList([.. _keys], _agent));
-    public Task CreateKeyAsync(string name, string comment, string passphrase) => Do(() => _keys.Add(new SshKey(@"C:\Demo\" + name, new PublicKey("ssh-ed25519", Data, comment), DateTime.Now, false, true)));
-    public Task DeleteKeyAsync(SshKey key) => Do(() => _keys.Remove(key));
+    public Task<SshKey> CreateKeyAsync(string name, string comment, string passphrase)
+    {
+        _keys.Add(new SshKey(@"C:\Demo\" + name, new PublicKey("ssh-ed25519", Data, comment), DateTime.Now, false, true));
+        return Task.FromResult(_keys[^1]);
+    }
+
+    public Task DeleteKeyAsync(SshKey key, bool forever) => Do(() => _keys.Remove(key));
     public Task StartAgentAsync() => Do(() => _agent = true);
     public Task SetLoadedAsync(SshKey key, bool loaded) => Do(() => _keys[_keys.IndexOf(key)] = key with { IsLoaded = loaded });
     public Task<bool> CanReachAsync(SshHost host) => Task.FromResult(host.Alias != "database");
     public void Connect(SshHost host) { }
-    public void SendKey(SshHost host, SshKey key) { }
+    public async Task SendKeyAsync(SshHost host, SshKey key, string password, string? trusted)
+    {
+        await Task.Delay(1000);
+        if (trusted is null)
+            throw new UnknownServerException("SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU");
+        if (password != "demo")
+            throw new WintoolsException("The server did not accept this user name and password.");
+    }
     public Task ForgetServerAsync(SshHost host) => Task.CompletedTask;
     public Task<SshServerState> GetServerAsync() => Task.FromResult(new SshServerState(_server, false));
     public Task InstallServerAsync() => Do(() => _server = new SshServerSettings(false, 22, true));

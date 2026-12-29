@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 using Velopack;
 using Wintools.Core.Admin;
+using Wintools.Core.Ssh;
 
 namespace Wintools;
 
@@ -14,6 +15,10 @@ public static class Program
         // The copy with administrator rights that carries out changes for the app. It never shows anything.
         if (args is [AdminConnection.HelperArgument, var pipe, var app] && int.TryParse(app, out var appId))
             return Task.Run(() => AdminConnection.RunHelperAsync(pipe, appId)).GetAwaiter().GetResult();
+
+        // The copy that SSH starts to ask for a password.
+        if (SshPrompts.AnswerIfAsked(args) is { } code)
+            return code;
 
         // During an install, update or uninstall this handles the step and exits.
         VelopackApp.Build().OnBeforeUninstallFastCallback(_ => Uninstall.RemoveUserData()).Run();

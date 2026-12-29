@@ -97,18 +97,17 @@ public sealed partial class SshConnectionsPage : ToolPage
             Children = { new Grid { ColumnSpacing = 8, ColumnDefinitions = { new(), new() }, Children = { passphrase, repeat } }, newKeyText },
         };
         var send = new CheckBox { Content = new TextBlock { Text = "Send the key to the server, so that it lets you in without its password", TextWrapping = TextWrapping.Wrap } };
-        var sendText = new TextBlock
-        {
-            Text = "A terminal opens and asks for the server's password one last time. Works with Linux and macOS servers.",
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 0), Style = (Style)Application.Current.Resources["SecondaryTextStyle"],
-        };
-        var sending = new StackPanel { Children = { send, sendText } };
+        var sender = new KeySender { Margin = new Thickness(28, 4, 0, 0) };
+        var sending = new StackPanel { Children = { send, sender } };
         void ShowNewKeyName() => newKeyText.Text = $"The key is saved as {NewKeyName(alias.Text.Trim())}. A passphrase protects it if someone gets hold of the file, but SSH asks for it when you connect.";
         void ShowKeyOptions()
         {
             newKey.Visibility = Format.VisibleIf(Selected(key) == NewKey);
             sending.Visibility = Format.VisibleIf(Selected(key) == NewKey || KnownKey(Selected(key)) is not null);
         }
+        send.Checked += (_, _) => sender.Visibility = Visibility.Visible;
+        send.Unchecked += (_, _) => sender.Visibility = Visibility.Collapsed;
+        sender.Visibility = Format.VisibleIf(withNewKey);
         send.IsChecked = withNewKey;
         ShowNewKeyName();
         ShowKeyOptions();
@@ -129,14 +128,14 @@ public sealed partial class SshConnectionsPage : ToolPage
         var line = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new(), new() { Width = GridLength.Auto } }, Children = { address, port } };
         Grid.SetColumn(port, 1);
         var form = new StackPanel { Spacing = 16, Width = 480, Children = { alias, line, user, key, newKey, sending, via } };
-        string? created = null;
-        SshHost? saved = null;
+        var action = host is null ? "Add" : "Save";
+        var message = "";
 
-        if (await Popups.ShowFormAsync(host is null ? "Add connection" : $"Edit {host.Alias}", form, host is null ? "Add" : "Save", SaveAsync))
+        if (await Popups.ShowFormAsync(host is null ? "Add connection" : $"Edit {host.Alias}", form, action, SaveAsync))
         {
             await ReloadAsync();
-            if (sending.Visibility == Visibility.Visible && send.IsChecked == true && KnownKey(saved!.KeyFile) is { } known)
-                await TryAsync(() => SendAsync(saved with { KeyFile = host?.KeyFile ?? "" }, known), $"{saved.Alias} saved. Enter its password in the terminal to finish.");
+            if (message.Length > 0)
+                App.Window.ShowMessage(message);
         }
 
         async Task SaveAsync()
@@ -146,22 +145,29 @@ public sealed partial class SshConnectionsPage : ToolPage
             {
                 HostName = address.Text.Trim(), User = user.Text.Trim(), Port = double.IsNaN(port.Value) ? 22 : (int)port.Value, KeyFile = isNew ? "" : Selected(key), Via = Selected(via),
             };
-            if (isNew)
+            // Finds mistakes in the form before anything happens on the server.
+            SshConfig.Parse(await Ssh.ReadConfigAsync()).Save(host?.Alias, changed);
+            if (isNew && passphrase.Password != repeat.Password)
+                throw new WintoolsException("The passphrases are not the same.");
+
+            var used = isNew ? await Ssh.CreateKeyAsync(NewKeyName(changed.Alias), DevOptions.Address, passphrase.Password) : KnownKey(changed.KeyFile);
+            try
             {
-                // Finds mistakes in the form before there is a key that nothing uses.
-                SshConfig.Parse(await Ssh.ReadConfigAsync()).Save(host?.Alias, changed);
-                if (passphrase.Password != repeat.Password)
-                    throw new WintoolsException("The passphrases are not the same.");
-                if (created is null)
+                if (used is not null && send.IsChecked == true)
                 {
-                    var name = NewKeyName(changed.Alias);
-                    await Ssh.CreateKeyAsync(name, DevOptions.Address, passphrase.Password);
-                    created = name;
+                    await sender.SendAsync(changed with { KeyFile = host?.KeyFile ?? "" }, used, action);
+                    message = $"{changed.Alias} saved. The server accepts your key now.";
                 }
-                changed = changed with { KeyFile = "~/.ssh/" + created };
+                if (isNew)
+                    changed = changed with { KeyFile = "~/.ssh/" + used!.Name };
+                await ChangeConfigAsync(config => config.Save(host?.Alias, changed));
             }
-            await ChangeConfigAsync(config => config.Save(host?.Alias, changed));
-            saved = changed;
+            catch when (isNew)
+            {
+                // The next try creates another one, with what the form says then.
+                await Ssh.DeleteKeyAsync(used!, forever: true);
+                throw;
+            }
         }
 
         static string Selected(ComboBox box) => (string)((ComboBoxItem)box.SelectedItem).Tag;
@@ -186,40 +192,30 @@ public sealed partial class SshConnectionsPage : ToolPage
     /// <summary>The saved key a connection uses, unless it is somewhere else.</summary>
     private SshKey? KnownKey(string keyFile) => _keys.FirstOrDefault(k => keyFile.Replace('\\', '/') == "~/.ssh/" + k.Name);
 
-    private static Task SendAsync(SshHost host, SshKey key)
-    {
-        Ssh.SendKey(host, key);
-        return Task.CompletedTask;
-    }
-
     private async Task SendKeyAsync(SshHost host)
     {
         var current = KnownKey(host.KeyFile);
         var keys = new ComboBox { Header = "Key", HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = _keys.Select(k => k.Name).ToList(), SelectedItem = (current ?? _keys[0]).Name };
+        var sender = new KeySender();
         var form = new StackPanel
         {
             Spacing = 16,
             Width = 440,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "The server then lets you in with this key instead of a password. A terminal opens and asks for the password one last time. This works with Linux and macOS servers.",
-                    TextWrapping = TextWrapping.Wrap,
-                },
-                keys,
-            },
+            Children = { new TextBlock { Text = "The server then lets you in with this key instead of a password.", TextWrapping = TextWrapping.Wrap }, keys, sender },
         };
         var sent = await Popups.ShowFormAsync($"Send a key to {host.Alias}", form, "Send", async () =>
         {
             var key = _keys[keys.SelectedIndex];
+            await sender.SendAsync(host, key, "Send");
             // SSH only tries keys with other names than the usual ones when the connection says so.
             if (host.KeyFile.Length == 0)
                 await ChangeConfigAsync(config => config.Save(host.Alias, host with { KeyFile = "~/.ssh/" + key.Name }));
-            await SendAsync(host, key);
         });
         if (sent)
+        {
             await ReloadAsync();
+            App.Window.ShowMessage($"{host.Alias} accepts your key now");
+        }
     }
 
     private static async Task ForgetAsync(SshHost host)
@@ -236,6 +232,38 @@ public sealed partial class SshConnectionsPage : ToolPage
     {
         if (await Popups.ConfirmAsync($"Delete {host.Alias}?", "This only removes the saved connection. Nothing changes on the server.", "Delete"))
             await ChangeAsync(() => ChangeConfigAsync(config => config.Remove(host.Alias)), $"{host.Alias} deleted");
+    }
+}
+
+/// <summary>Asks for the password of the server and sends it a key.</summary>
+public sealed partial class KeySender : StackPanel
+{
+    private readonly PasswordBox _password = new() { Header = "Password of the server", PlaceholderText = "Empty if another key already lets you in" };
+    private string? _trusted;
+
+    public KeySender()
+    {
+        Spacing = 8;
+        Children.Add(_password);
+        Children.Add(new TextBlock
+        {
+            Text = "Used once to send the key and not saved. Works with Linux and macOS servers.",
+            TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["SecondaryTextStyle"],
+        });
+    }
+
+    /// <param name="action">The text of the button that sends, to click again after agreeing to an unknown server.</param>
+    public async Task SendAsync(SshHost host, SshKey key, string action)
+    {
+        try
+        {
+            await App.Backend.Ssh.SendKeyAsync(host, key, _password.Password, _trusted);
+        }
+        catch (UnknownServerException e)
+        {
+            _trusted = e.Fingerprint;
+            throw new QuestionException($"{e.Message} If you trust it, click “{action}” again.");
+        }
     }
 }
 

@@ -147,7 +147,7 @@ public sealed class SshKeyTests : IDisposable
     [InlineData("correct horse \"battery\"")]
     public async Task A_key_is_created_and_found(string passphrase)
     {
-        var ssh = new WindowsSsh(null!, null!, _folder, _folder);
+        var ssh = new WindowsSsh(null!, null!, _folder);
         await ssh.CreateKeyAsync("id_web", "alex@laptop", passphrase);
         var key = Assert.Single((await ssh.GetKeysAsync()).Keys);
         Assert.Equal(("id_web", "ssh-ed25519", "alex@laptop", true), (key.Name, key.Public.Type, key.Public.Comment, key.HasPrivatePart));
@@ -156,11 +156,61 @@ public sealed class SshKeyTests : IDisposable
     }
 
     [Fact]
-    public void The_script_that_sends_a_key_quotes_paths()
+    public async Task A_key_that_was_never_used_is_deleted_for_good()
     {
-        var script = WindowsSsh.SendKeyScript("web", @"C:\100% me\key.pub", [@"C:\my keys\id_rsa"]);
-        Assert.Contains("\r\nssh -i \"C:\\my keys\\id_rsa\" web \"exec sh -c '", script);
-        Assert.Contains("'\" < \"C:\\100%% me\\key.pub\"\r\n", script);
+        var ssh = new WindowsSsh(null!, null!, _folder);
+        await ssh.DeleteKeyAsync(await ssh.CreateKeyAsync("id_web", "", ""), forever: true);
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+}
+
+public sealed class SshPromptTests
+{
+    private const string First = "The authenticity of host 'web (10.0.0.5)' can't be established.\nED25519 key fingerprint is SHA256:abc+/1.\nAre you sure you want to continue connecting (yes/no/[fingerprint])? ";
+
+    private static readonly SshHost Web = new("web") { HostName = "10.0.0.5", User = "alex" };
+
+    [Fact]
+    public void Only_the_server_the_user_agreed_to_is_trusted()
+    {
+        using var unknown = new SshPrompts(Web, "secret", null);
+        Assert.Equal("no", unknown.Answer(First));
+        Assert.Equal("SHA256:abc+/1", unknown.UnknownServer);
+        using var other = new SshPrompts(Web, "secret", "SHA256:other");
+        Assert.Equal("no", other.Answer(First));
+        using var known = new SshPrompts(Web, "secret", "SHA256:abc+/1");
+        Assert.Equal("yes", known.Answer(First));
+    }
+
+    [Fact]
+    public void The_password_is_given_once_and_never_for_a_key()
+    {
+        using var prompts = new SshPrompts(Web, "secret", null);
+        Assert.Null(prompts.Answer("Enter passphrase for key 'C:\\Users\\alex/.ssh/id_ed25519': "));
+        Assert.Equal("secret", prompts.Answer("alex@10.0.0.5's password: "));
+        Assert.Null(prompts.Answer("(alex@10.0.0.5) Verification code: "));
+        Assert.True(prompts.HasAskedCode);
+    }
+
+    [Fact]
+    public void The_password_does_not_go_to_the_server_in_between()
+    {
+        using var prompts = new SshPrompts(Web with { Via = "gate" }, "secret", null);
+        Assert.Null(prompts.Answer("root@gate.example.com's password: "));
+        Assert.True(prompts.HasViaAsked);
+        Assert.Equal("secret", prompts.Answer("alex@10.0.0.5's password: "));
+    }
+
+    [Theory]
+    [InlineData("ssh: connect to host 10.0.0.5 port 22: Connection timed out", true, "blocks SSH")]
+    [InlineData("ssh: connect to host 10.0.0.5 port 22: Connection timed out", false, "does not answer")]
+    [InlineData("ssh: connect to host 10.0.0.5 port 22: Connection refused", false, "nothing answers on port 22")]
+    [InlineData("alex@10.0.0.5: Permission denied (publickey).", false, "does not accept passwords")]
+    [InlineData("Connection closed by 10.0.0.5 port 22", false, "wait a few minutes")]
+    public void Failures_say_what_to_check(string output, bool answersPing, string expected)
+    {
+        using var prompts = new SshPrompts(Web, "secret", null);
+        Assert.Contains(expected, WindowsSsh.DescribeFailure(Web, prompts, true, output, answersPing));
     }
 }
 

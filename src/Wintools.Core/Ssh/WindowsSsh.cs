@@ -20,8 +20,10 @@ public interface ISsh
     Task<string> ReadConfigAsync();
     Task WriteConfigAsync(string text);
     Task<SshKeyList> GetKeysAsync();
-    Task CreateKeyAsync(string name, string comment, string passphrase);
-    Task DeleteKeyAsync(SshKey key);
+    Task<SshKey> CreateKeyAsync(string name, string comment, string passphrase);
+
+    /// <param name="forever">Not to the recycle bin, for a key that was never used.</param>
+    Task DeleteKeyAsync(SshKey key, bool forever = false);
     Task StartAgentAsync();
 
     /// <summary>Unlocks a key in the agent, or removes it from there.</summary>
@@ -32,10 +34,12 @@ public interface ISsh
     void Connect(SshHost host);
 
     /// <summary>
-    /// Opens a terminal that adds the public key to the server, so that it accepts the key from then on. The key file in
-    /// <paramref name="host"/> can be the one that worked until now, for servers that do not take passwords.
+    /// Adds the public key to the server, so that it accepts the key from then on. The connection does not have to be
+    /// saved yet. Its key file can be the one that worked until now, for servers that do not take passwords.
     /// </summary>
-    void SendKey(SshHost host, SshKey key);
+    /// <param name="trusted">The fingerprint of the server, once the user agreed to it.</param>
+    /// <exception cref="UnknownServerException">The user has to agree to the server first.</exception>
+    Task SendKeyAsync(SshHost host, SshKey key, string password, string? trusted);
 
     /// <summary>Forgets how the server identified itself, for when it was set up again and SSH refuses to connect.</summary>
     Task ForgetServerAsync(SshHost host);
@@ -48,8 +52,14 @@ public interface ISsh
 }
 
 /// <param name="sshFolder">Another folder than the user's own, for tests.</param>
-public sealed class WindowsSsh(IAdmin admin, IServices services, string dataFolder, string? sshFolder = null) : ISsh
+public sealed class WindowsSsh(IAdmin admin, IServices services, string? sshFolder = null) : ISsh
 {
+    /// <summary>The program SSH starts to ask for a password. It has to call <see cref="SshPrompts.AnswerIfAsked"/>.</summary>
+    public string PromptProgram { get; init; } = Environment.ProcessPath!;
+
+    /// <summary>More arguments for SSH, for tests.</summary>
+    public IReadOnlyList<string> MoreArguments { get; init; } = [];
+
     private string Folder { get; } = sshFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
     private string ConfigPath => Path.Combine(Folder, "config");
     private string AllowedKeysPath => Path.Combine(Folder, "authorized_keys");
@@ -77,7 +87,7 @@ public sealed class WindowsSsh(IAdmin admin, IServices services, string dataFold
         }).OfType<SshKey>().OrderBy(k => k.Name)];
     }
 
-    public async Task CreateKeyAsync(string name, string comment, string passphrase)
+    public async Task<SshKey> CreateKeyAsync(string name, string comment, string passphrase)
     {
         name = name.Trim();
         if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains(' '))
@@ -92,14 +102,20 @@ public sealed class WindowsSsh(IAdmin admin, IServices services, string dataFold
         var (code, output) = await Tool.RunAsync("ssh-keygen.exe", ["-q", "-t", "ed25519", "-f", path, "-C", comment.Trim(), "-N", passphrase]);
         if (code != 0)
             throw new WintoolsException("The key could not be created.", new InvalidOperationException(output));
+        return List("").First(k => k.Name == name);
     }
 
-    public async Task DeleteKeyAsync(SshKey key)
+    public async Task DeleteKeyAsync(SshKey key, bool forever)
     {
         if (key.IsLoaded)
             await SetLoadedAsync(key, false);
         foreach (var path in new[] { key.Path, key.Path + ".pub" }.Where(File.Exists))
         {
+            if (forever)
+            {
+                File.Delete(path);
+                continue;
+            }
             var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
             await file.DeleteAsync(Windows.Storage.StorageDeleteOption.Default); // To the recycle bin.
         }
@@ -142,53 +158,87 @@ public sealed class WindowsSsh(IAdmin admin, IServices services, string dataFold
 
     public void Connect(SshHost host) => OpenTerminal("ssh.exe", CheckedAlias(host));
 
-    public void SendKey(SshHost host, SshKey key)
+    public async Task SendKeyAsync(SshHost host, SshKey key, string password, string? trusted)
     {
-        var alias = CheckedAlias(host);
-        // SSH stops trying the usual keys once a connection has its own, but one of them can be the only way in so far.
-        var others = new[] { Path.GetFileName(host.KeyFile), "id_ed25519", "id_ecdsa", "id_rsa" }
-            .Where(n => n.Length > 0 && n != key.Name).Distinct().Select(n => Path.Combine(Folder, n)).Where(File.Exists);
+        if (SshConfig.Check(host) is { } problem)
+            throw new WintoolsException(problem);
 
-        // A script instead of a long command, since the terminal and cmd would each want it quoted their own way.
-        // Every connection has its own, because cmd reads the file while it runs.
-        var script = Path.Combine(dataFolder, $"send-key-{alias}.cmd");
-        var publicKey = Path.ChangeExtension(script, ".pub");
-        Directory.CreateDirectory(dataFolder);
-        File.WriteAllText(publicKey, key.Public + "\n");
-        File.WriteAllText(script, SendKeyScript(alias, publicKey, others));
-        OpenTerminal(script);
-    }
-
-    /// <summary>Does what ssh-copy-id does, which Windows does not have. The files delete themselves at the end.</summary>
-    internal static string SendKeyScript(string alias, string publicKey, IEnumerable<string> otherKeys)
-    {
-        // No double quotes or backslashes, since cmd, ssh and the shell on the server all read them differently.
+        // What ssh-copy-id does, which Windows does not have.
+        // No double quotes or backslashes, since the shells on servers read them differently.
         const string Add = "umask 077; cd && mkdir -p .ssh && cat > .ssh/wintools-new && touch .ssh/authorized_keys && "
             + "(grep -qxFf .ssh/wintools-new .ssh/authorized_keys || "
             + "(tail -c1 .ssh/authorized_keys | grep -q . && echo >> .ssh/authorized_keys; cat .ssh/wintools-new >> .ssh/authorized_keys)); "
             + "result=$?; rm -f .ssh/wintools-new; exit $result";
-        var identities = string.Concat(otherKeys.Select(k => $"-i {Quote(k)} "));
-        return $"""
-            @echo off
-            chcp 65001 >nul
-            echo Sending your key to {alias}.
-            echo If SSH asks whether you trust the server, type yes. Then enter the password of the server.
-            echo.
-            ssh {identities}{alias} "exec sh -c '{Add}'" < {Quote(publicKey)}
-            if errorlevel 1 (
-                echo.
-                echo That did not work. To try again, choose "Send a key to the server" in the menu of the connection in Wintools.
-            ) else (
-                echo.
-                echo Done. From now on, "ssh {alias}" signs you in with your key.
-            )
-            echo.
-            pause
-            del {Quote(publicKey)} & (goto) 2>nul & del "%~f0"
-            """.ReplaceLineEndings("\r\n");
+        List<string> arguments = [.. MoreArguments, "-T", "-o", "ConnectTimeout=10", "-o", "NumberOfPasswordPrompts=1", "-o", $"HostName={host.HostName}", "-p", host.Port.ToString()];
+        if (host.User.Length > 0)
+            arguments.AddRange(["-l", host.User]);
+        if (host.Via.Length > 0)
+            arguments.AddRange(["-o", $"ProxyJump={host.Via}"]);
+        // SSH stops trying the usual keys once a connection has its own, but one of them can be the only way in so far.
+        foreach (var other in new[] { Path.GetFileName(host.KeyFile), "id_ed25519", "id_ecdsa", "id_rsa" }.Where(n => n.Length > 0 && n != key.Name).Distinct())
+        {
+            if (File.Exists(Path.Combine(Folder, other)))
+                arguments.AddRange(["-i", Path.Combine(Folder, other)]);
+        }
+        arguments.AddRange([host.Alias, $"exec sh -c '{Add}'"]);
 
-        static string Quote(string path) => $"\"{path.Replace("%", "%%")}\"";
+        using var prompts = new SshPrompts(host, password, trusted);
+        int code;
+        string output;
+        try
+        {
+            (code, output) = await Tool.RunAsync(Program, arguments, TimeSpan.FromSeconds(45), key.Public + "\n", prompts.GetEnvironment(PromptProgram));
+        }
+        catch (System.TimeoutException e)
+        {
+            throw new WintoolsException("The server took too long to answer. Try again.", e);
+        }
+        if (code == 0)
+            return;
+        if (prompts.UnknownServer is { Length: > 0 } fingerprint)
+            throw new UnknownServerException(fingerprint);
+        var answersPing = host.Via.Length == 0 && output.Contains("timed out") && await AnswersPingAsync(host.HostName);
+        throw new WintoolsException(DescribeFailure(host, prompts, password.Length > 0, output, answersPing), new InvalidOperationException(output));
     }
+
+    internal static string DescribeFailure(SshHost host, SshPrompts prompts, bool hasPassword, string output, bool answersPing) => output switch
+    {
+        _ when output.Contains("Could not resolve") => "There is no server with this address. Check it for typing mistakes.",
+        _ when output.Contains("timed out") && answersPing =>
+            $"{host.HostName} is on, but does not answer on port {host.Port}. Its firewall probably blocks SSH, or SSH uses another port.",
+        _ when output.Contains("timed out") || output.Contains("unreachable") || output.Contains("No route") =>
+            $"{host.HostName} does not answer. Check the address, and that the server is on and in a network this PC can reach.",
+        _ when output.Contains("refused") => $"{host.HostName} is on, but nothing answers on port {host.Port}. Check the port, and that SSH is installed and running there.",
+        _ when output.Contains("IDENTIFICATION HAS CHANGED") =>
+            "The server identifies itself differently than before. That is normal after you set it up again. If so, choose “Accept a changed server” in the menu of the saved connection.",
+        _ when prompts.HasViaAsked => $"“{host.Via}” asks for a password itself. Send a key to that connection first.",
+        _ when prompts.HasAskedCode => "The server also asks for a code, which Wintools cannot enter. Add the public key on the server yourself.",
+        _ when prompts.HasAskedPassword && !hasPassword => "Enter the password of the server.",
+        _ when prompts.HasAskedPassword => "The server did not accept this user name and password."
+            + (host.User is "root" ? " Many servers never accept a password for root, so try another user." : ""),
+        _ when output.Contains("Permission denied") => "The server does not accept passwords, and none of your keys either. Add the public key on the server yourself.",
+        _ when output.Contains("not recognized") => "This looks like a Windows server. Wintools can only send keys to Linux and macOS servers.",
+        _ when output.Contains("UNKNOWN port") => $"The way through “{host.Via}” does not work. Check that connection first.",
+        _ when output.Contains("Connection closed") || output.Contains("Connection reset") || output.Contains("Not allowed at this time") =>
+            "The server ended the connection. Many do that for a while after wrong passwords, so wait a few minutes and try again.",
+        _ => "The key could not be sent. " + output.Split('\n')[^1].Trim(),
+    };
+
+    private static async Task<bool> AnswersPingAsync(string address)
+    {
+        try
+        {
+            using var ping = new System.Net.NetworkInformation.Ping();
+            return (await ping.SendPingAsync(address, 1500)).Status == System.Net.NetworkInformation.IPStatus.Success;
+        }
+        catch (Exception e) when (e is System.Net.NetworkInformation.PingException or SocketException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The one that is part of Windows, since others can come first in Path.</summary>
+    private static string Program => Path.Combine(Environment.SystemDirectory, @"OpenSSH\ssh.exe") is var path && File.Exists(path) ? path : "ssh.exe";
 
     public async Task ForgetServerAsync(SshHost host)
     {
