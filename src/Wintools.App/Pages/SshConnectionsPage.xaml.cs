@@ -35,8 +35,8 @@ public sealed partial class SshConnectionsPage : ToolPage
 
     protected override void OpenForTest(string what)
     {
-        if (what == "add")
-            _ = EditAsync(null);
+        if (what is "add" or "new-key")
+            _ = EditAsync(null, what == "new-key");
         else if (_hosts.FirstOrDefault(h => h.Alias == what) is { } host)
             _ = EditAsync(host);
     }
@@ -65,8 +65,16 @@ public sealed partial class SshConnectionsPage : ToolPage
         await Ssh.WriteConfigAsync(config.Text);
     }
 
-    internal async Task EditAsync(SshHost? host)
+    /// <summary>A name for a key that is only used for one connection.</summary>
+    private string NewKeyName(string alias)
     {
+        var name = $"id_{(alias.Length > 0 ? alias : "server")}";
+        return Enumerable.Range(1, int.MaxValue).Select(i => i == 1 ? name : $"{name}_{i}").First(n => !_keys.Any(k => k.Name.Equals(n, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    internal async Task EditAsync(SshHost? host, bool withNewKey = false)
+    {
+        const string NewKey = "new";
         var alias = new TextBox { Header = "Name", PlaceholderText = "homeserver", Text = host?.Alias ?? "", IsSpellCheckEnabled = false };
         var address = new TextBox { Header = "Address", PlaceholderText = "192.168.1.10 or example.com", Text = host?.HostName ?? "", IsSpellCheckEnabled = false };
         var port = new NumberBox { Header = "Port", Value = host?.Port ?? 22, Minimum = 1, Maximum = 65535, Width = 100 };
@@ -74,9 +82,43 @@ public sealed partial class SshConnectionsPage : ToolPage
 
         var key = new ComboBox { Header = "Key", HorizontalAlignment = HorizontalAlignment.Stretch };
         key.Items.Add(new ComboBoxItem { Content = "Automatic, or a password", Tag = "" });
+        key.Items.Add(new ComboBoxItem { Content = "Create a new key", Tag = NewKey });
         foreach (var known in _keys)
             key.Items.Add(new ComboBoxItem { Content = known.Name, Tag = "~/.ssh/" + known.Name });
-        Select(key, host?.KeyFile ?? "");
+        Select(key, withNewKey ? NewKey : host?.KeyFile ?? "");
+
+        var passphrase = new PasswordBox { Header = "Passphrase (optional)" };
+        var repeat = new PasswordBox { Header = "Repeat the passphrase" };
+        Grid.SetColumn(repeat, 1);
+        var newKeyText = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["SecondaryTextStyle"] };
+        var newKey = new StackPanel
+        {
+            Spacing = 8,
+            Children = { new Grid { ColumnSpacing = 8, ColumnDefinitions = { new(), new() }, Children = { passphrase, repeat } }, newKeyText },
+        };
+        var send = new CheckBox { Content = new TextBlock { Text = "Send the key to the server, so that it lets you in without its password", TextWrapping = TextWrapping.Wrap } };
+        var sendText = new TextBlock
+        {
+            Text = "A terminal opens and asks for the server's password one last time. Works with Linux and macOS servers.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 0), Style = (Style)Application.Current.Resources["SecondaryTextStyle"],
+        };
+        var sending = new StackPanel { Children = { send, sendText } };
+        void ShowNewKeyName() => newKeyText.Text = $"The key is saved as {NewKeyName(alias.Text.Trim())}. A passphrase protects it if someone gets hold of the file, but SSH asks for it when you connect.";
+        void ShowKeyOptions()
+        {
+            newKey.Visibility = Format.VisibleIf(Selected(key) == NewKey);
+            sending.Visibility = Format.VisibleIf(Selected(key) == NewKey || KnownKey(Selected(key)) is not null);
+        }
+        send.IsChecked = withNewKey;
+        ShowNewKeyName();
+        ShowKeyOptions();
+        alias.TextChanged += (_, _) => ShowNewKeyName();
+        key.SelectionChanged += (_, _) =>
+        {
+            // A new key is of no use before the server knows it. One that exists has probably been sent before.
+            send.IsChecked = Selected(key) == NewKey;
+            ShowKeyOptions();
+        };
 
         var via = new ComboBox { Header = "Go through another connection", HorizontalAlignment = HorizontalAlignment.Stretch };
         via.Items.Add(new ComboBoxItem { Content = "No, connect directly", Tag = "" });
@@ -86,15 +128,40 @@ public sealed partial class SshConnectionsPage : ToolPage
 
         var line = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new(), new() { Width = GridLength.Auto } }, Children = { address, port } };
         Grid.SetColumn(port, 1);
-        var form = new StackPanel { Spacing = 16, Width = 480, Children = { alias, line, user, key, via } };
+        var form = new StackPanel { Spacing = 16, Width = 480, Children = { alias, line, user, key, newKey, sending, via } };
+        string? created = null;
+        SshHost? saved = null;
 
-        if (await Popups.ShowFormAsync(host is null ? "Add connection" : $"Edit {host.Alias}", form, host is null ? "Add" : "Save", () => ChangeConfigAsync(config => config.Save(host?.Alias,
-                new SshHost(alias.Text.Trim())
-                {
-                    HostName = address.Text.Trim(), User = user.Text.Trim(), Port = double.IsNaN(port.Value) ? 22 : (int)port.Value, KeyFile = Selected(key), Via = Selected(via),
-                }))))
+        if (await Popups.ShowFormAsync(host is null ? "Add connection" : $"Edit {host.Alias}", form, host is null ? "Add" : "Save", SaveAsync))
         {
             await ReloadAsync();
+            if (sending.Visibility == Visibility.Visible && send.IsChecked == true && KnownKey(saved!.KeyFile) is { } known)
+                await TryAsync(() => SendAsync(saved with { KeyFile = host?.KeyFile ?? "" }, known), $"{saved.Alias} saved. Enter its password in the terminal to finish.");
+        }
+
+        async Task SaveAsync()
+        {
+            var isNew = Selected(key) == NewKey;
+            var changed = new SshHost(alias.Text.Trim())
+            {
+                HostName = address.Text.Trim(), User = user.Text.Trim(), Port = double.IsNaN(port.Value) ? 22 : (int)port.Value, KeyFile = isNew ? "" : Selected(key), Via = Selected(via),
+            };
+            if (isNew)
+            {
+                // Finds mistakes in the form before there is a key that nothing uses.
+                SshConfig.Parse(await Ssh.ReadConfigAsync()).Save(host?.Alias, changed);
+                if (passphrase.Password != repeat.Password)
+                    throw new WintoolsException("The passphrases are not the same.");
+                if (created is null)
+                {
+                    var name = NewKeyName(changed.Alias);
+                    await Ssh.CreateKeyAsync(name, DevOptions.Address, passphrase.Password);
+                    created = name;
+                }
+                changed = changed with { KeyFile = "~/.ssh/" + created };
+            }
+            await ChangeConfigAsync(config => config.Save(host?.Alias, changed));
+            saved = changed;
         }
 
         static string Selected(ComboBox box) => (string)((ComboBoxItem)box.SelectedItem).Tag;
@@ -116,9 +183,19 @@ public sealed partial class SshConnectionsPage : ToolPage
         null,
         new("", "Delete…", () => _ = DeleteAsync(host)));
 
+    /// <summary>The saved key a connection uses, unless it is somewhere else.</summary>
+    private SshKey? KnownKey(string keyFile) => _keys.FirstOrDefault(k => keyFile.Replace('\\', '/') == "~/.ssh/" + k.Name);
+
+    private static Task SendAsync(SshHost host, SshKey key)
+    {
+        Ssh.SendKey(host, key);
+        return Task.CompletedTask;
+    }
+
     private async Task SendKeyAsync(SshHost host)
     {
-        var keys = new ComboBox { Header = "Key", HorizontalAlignment = HorizontalAlignment.Stretch, SelectedIndex = 0, ItemsSource = _keys.Select(k => k.Name).ToList() };
+        var current = KnownKey(host.KeyFile);
+        var keys = new ComboBox { Header = "Key", HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = _keys.Select(k => k.Name).ToList(), SelectedItem = (current ?? _keys[0]).Name };
         var form = new StackPanel
         {
             Spacing = 16,
@@ -133,11 +210,16 @@ public sealed partial class SshConnectionsPage : ToolPage
                 keys,
             },
         };
-        await Popups.ShowFormAsync($"Send a key to {host.Alias}", form, "Send", () =>
+        var sent = await Popups.ShowFormAsync($"Send a key to {host.Alias}", form, "Send", async () =>
         {
-            Ssh.SendKey(host, _keys[keys.SelectedIndex]);
-            return Task.CompletedTask;
+            var key = _keys[keys.SelectedIndex];
+            // SSH only tries keys with other names than the usual ones when the connection says so.
+            if (host.KeyFile.Length == 0)
+                await ChangeConfigAsync(config => config.Save(host.Alias, host with { KeyFile = "~/.ssh/" + key.Name }));
+            await SendAsync(host, key);
         });
+        if (sent)
+            await ReloadAsync();
     }
 
     private static async Task ForgetAsync(SshHost host)

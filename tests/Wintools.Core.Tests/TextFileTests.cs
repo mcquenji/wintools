@@ -136,6 +136,34 @@ public sealed class SshConfigTests
         Assert.Throws<WintoolsException>(() => SshConfig.Parse(Sample).Save(null, new SshHost(alias) { HostName = address }));
 }
 
+public sealed class SshKeyTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("wintools-ssh").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, true);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("correct horse \"battery\"")]
+    public async Task A_key_is_created_and_found(string passphrase)
+    {
+        var ssh = new WindowsSsh(null!, null!, _folder, _folder);
+        await ssh.CreateKeyAsync("id_web", "alex@laptop", passphrase);
+        var key = Assert.Single((await ssh.GetKeysAsync()).Keys);
+        Assert.Equal(("id_web", "ssh-ed25519", "alex@laptop", true), (key.Name, key.Public.Type, key.Public.Comment, key.HasPrivatePart));
+        Assert.Equal(0, (await Tool.RunAsync("ssh-keygen.exe", ["-y", "-P", passphrase, "-f", key.Path])).Code);
+        await Assert.ThrowsAsync<WintoolsException>(() => ssh.CreateKeyAsync("id_web", "", ""));
+    }
+
+    [Fact]
+    public void The_script_that_sends_a_key_quotes_paths()
+    {
+        var script = WindowsSsh.SendKeyScript("web", @"C:\100% me\key.pub", [@"C:\my keys\id_rsa"]);
+        Assert.Contains("\r\nssh -i \"C:\\my keys\\id_rsa\" web \"exec sh -c '", script);
+        Assert.Contains("'\" < \"C:\\100%% me\\key.pub\"\r\n", script);
+    }
+}
+
 public sealed class SshServerFileTests
 {
     private const string Key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";

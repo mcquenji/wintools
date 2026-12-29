@@ -31,7 +31,10 @@ public interface ISsh
     Task<bool> CanReachAsync(SshHost host);
     void Connect(SshHost host);
 
-    /// <summary>Opens a terminal that adds the public key to the server, so that it accepts the key from then on.</summary>
+    /// <summary>
+    /// Opens a terminal that adds the public key to the server, so that it accepts the key from then on. The key file in
+    /// <paramref name="host"/> can be the one that worked until now, for servers that do not take passwords.
+    /// </summary>
     void SendKey(SshHost host, SshKey key);
 
     /// <summary>Forgets how the server identified itself, for when it was set up again and SSH refuses to connect.</summary>
@@ -44,11 +47,12 @@ public interface ISsh
     Task WriteAllowedKeysAsync(bool administrator, string text);
 }
 
-public sealed class WindowsSsh(IAdmin admin, IServices services, string dataFolder) : ISsh
+/// <param name="sshFolder">Another folder than the user's own, for tests.</param>
+public sealed class WindowsSsh(IAdmin admin, IServices services, string dataFolder, string? sshFolder = null) : ISsh
 {
-    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
-    private static readonly string ConfigPath = Path.Combine(Folder, "config");
-    private static readonly string AllowedKeysPath = Path.Combine(Folder, "authorized_keys");
+    private string Folder { get; } = sshFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh");
+    private string ConfigPath => Path.Combine(Folder, "config");
+    private string AllowedKeysPath => Path.Combine(Folder, "authorized_keys");
 
     public Task<string> ReadConfigAsync() => Read(ConfigPath);
 
@@ -61,7 +65,7 @@ public sealed class WindowsSsh(IAdmin admin, IServices services, string dataFold
         return new SshKeyList(await Task.Run(() => List(code == 0 ? loaded : "")), code != noAgent);
     }
 
-    private static List<SshKey> List(string loaded)
+    private List<SshKey> List(string loaded)
     {
         if (!Directory.Exists(Folder))
             return [];
@@ -140,18 +144,50 @@ public sealed class WindowsSsh(IAdmin admin, IServices services, string dataFold
 
     public void SendKey(SshHost host, SshKey key)
     {
+        var alias = CheckedAlias(host);
+        // SSH stops trying the usual keys once a connection has its own, but one of them can be the only way in so far.
+        var others = new[] { Path.GetFileName(host.KeyFile), "id_ed25519", "id_ecdsa", "id_rsa" }
+            .Where(n => n.Length > 0 && n != key.Name).Distinct().Select(n => Path.Combine(Folder, n)).Where(File.Exists);
+
         // A script instead of a long command, since the terminal and cmd would each want it quoted their own way.
-        var script = Path.Combine(dataFolder, "send-key.cmd");
+        // Every connection has its own, because cmd reads the file while it runs.
+        var script = Path.Combine(dataFolder, $"send-key-{alias}.cmd");
+        var publicKey = Path.ChangeExtension(script, ".pub");
         Directory.CreateDirectory(dataFolder);
-        File.WriteAllText(script, $"""
+        File.WriteAllText(publicKey, key.Public + "\n");
+        File.WriteAllText(script, SendKeyScript(alias, publicKey, others));
+        OpenTerminal(script);
+    }
+
+    /// <summary>Does what ssh-copy-id does, which Windows does not have. The files delete themselves at the end.</summary>
+    internal static string SendKeyScript(string alias, string publicKey, IEnumerable<string> otherKeys)
+    {
+        // No double quotes or backslashes, since cmd, ssh and the shell on the server all read them differently.
+        const string Add = "umask 077; cd && mkdir -p .ssh && cat > .ssh/wintools-new && touch .ssh/authorized_keys && "
+            + "(grep -qxFf .ssh/wintools-new .ssh/authorized_keys || "
+            + "(tail -c1 .ssh/authorized_keys | grep -q . && echo >> .ssh/authorized_keys; cat .ssh/wintools-new >> .ssh/authorized_keys)); "
+            + "result=$?; rm -f .ssh/wintools-new; exit $result";
+        var identities = string.Concat(otherKeys.Select(k => $"-i {Quote(k)} "));
+        return $"""
             @echo off
             chcp 65001 >nul
-            echo Adding your key to {CheckedAlias(host)}. Enter the password of the server if it asks for it.
-            type "{key.Path.Replace("%", "%%")}.pub" | ssh {CheckedAlias(host)} "umask 077 && mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
-            if errorlevel 1 (echo That did not work.) else (echo Done. The server now accepts your key.)
+            echo Sending your key to {alias}.
+            echo If SSH asks whether you trust the server, type yes. Then enter the password of the server.
+            echo.
+            ssh {identities}{alias} "exec sh -c '{Add}'" < {Quote(publicKey)}
+            if errorlevel 1 (
+                echo.
+                echo That did not work. To try again, choose "Send a key to the server" in the menu of the connection in Wintools.
+            ) else (
+                echo.
+                echo Done. From now on, "ssh {alias}" signs you in with your key.
+            )
+            echo.
             pause
-            """);
-        OpenTerminal(script);
+            del {Quote(publicKey)} & (goto) 2>nul & del "%~f0"
+            """.ReplaceLineEndings("\r\n");
+
+        static string Quote(string path) => $"\"{path.Replace("%", "%%")}\"";
     }
 
     public async Task ForgetServerAsync(SshHost host)

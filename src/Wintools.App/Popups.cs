@@ -85,10 +85,27 @@ public static class Popups
         form.Children.Add(problem);
         var dialog = CreateDialog(title, new ScrollViewer { Content = form, Padding = new Thickness(0, 0, 16, 0), Margin = new Thickness(0, 0, -16, 0) }, action);
         dialog.Resources["ContentDialogMaxWidth"] = 640.0;
+
+        var width = form.Width;
+        var root = dialog.XamlRoot;
+        void Fit() => form.Width = Math.Min(width, root.Size.Width - 56); // Without the space around the content of a dialog.
+        void Root_Changed(XamlRoot sender, XamlRootChangedEventArgs e) => Fit();
+        Fit();
+        root.Changed += Root_Changed;
+        dialog.Closed += (_, _) => root.Changed -= Root_Changed;
+        problem.SizeChanged += (_, _) => problem.StartBringIntoView();
+
+        var isSaving = false;
         dialog.PrimaryButtonClick += async (_, e) =>
         {
+            // Turning the button off instead would move the focus to Cancel, which then looks like the main button.
+            if (isSaving)
+            {
+                e.Cancel = true;
+                return;
+            }
+            isSaving = true;
             var wait = e.GetDeferral();
-            dialog.IsPrimaryButtonEnabled = false;
             problem.Visibility = Visibility.Collapsed;
             try
             {
@@ -100,10 +117,7 @@ public static class Popups
                 problem.Message = Errors.Describe(error);
                 problem.Visibility = Visibility.Visible;
             }
-            dialog.IsPrimaryButtonEnabled = true;
-            // The button loses its accent color while it is disabled and only gets it back this way.
-            dialog.DefaultButton = ContentDialogButton.None;
-            dialog.DefaultButton = ContentDialogButton.Primary;
+            isSaving = false;
             wait.Complete();
         };
         return await dialog.ShowAsync() == ContentDialogResult.Primary;

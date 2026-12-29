@@ -8,7 +8,7 @@ Puts the settings Windows hides in old dialogs and text files into one modern ap
 - **Startup:** everything that starts by itself, including scheduled tasks and services that the Settings app does not show.
 - **Services:** which ones run and when they start.
 - **Network:** usage per app, open ports, active connections, DNS servers and a connection test.
-- **SSH:** saved connections, keys, and signing in to this PC from other devices.
+- **SSH:** saved connections, keys, sending a new key to a server while you add it, and signing in to this PC from other devices.
 - **Sign-in:** start straight to the desktop, ask after sleep, lock screen.
 - **Right-click menu:** turn off what apps have added.
 - **Hosts file:** add entries and turn them on and off.
