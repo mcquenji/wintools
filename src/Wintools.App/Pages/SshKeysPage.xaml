@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.SshKeysPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool">
+        <controls:ToolView.Toolbar>
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="A key replaces your password. Servers and sites like GitHub get the public key, the private key never leaves this PC."
+                           TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Button Grid.Column="1" Style="{ThemeResource AccentButtonStyle}" Click="Create_Click" AutomationProperties.Name="Create key">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                        <TextBlock Text="Create key" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </controls:ToolView.Toolbar>
+
+        <StackPanel Spacing="4">
+            <ItemsRepeater x:Name="Rows">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="4" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="pages:SshKeyRow">
+                        <tk:SettingsCard Description="{x:Bind Description}">
+                            <tk:SettingsCard.Header>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                    <controls:Badge Text="{x:Bind LoadedBadge}" Tone="Good" />
+                                    <controls:Badge Text="{x:Bind MissingBadge}" Tone="Warning" />
+                                </StackPanel>
+                            </tk:SettingsCard.Header>
+                            <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8D7;" /></tk:SettingsCard.HeaderIcon>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Copy public key" Click="{x:Bind CopyPublic}" AutomationProperties.Name="{x:Bind CopyName}" />
+                                <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind More}" AutomationProperties.Name="{x:Bind MoreName}" ToolTipService.ToolTip="More">
+                                    <FontIcon Glyph="&#xE712;" FontSize="16" /></Button>
+                            </StackPanel>
+                        </tk:SettingsCard>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+            <tk:SettingsCard x:Name="AgentCard" Margin="0,16,0,0" Header="Remember unlocked keys"
+                             Description="A service of Windows, the SSH agent, keeps keys unlocked for you, so you enter their passphrase only once. It is turned off.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE785;" /></tk:SettingsCard.HeaderIcon>
+                <Button Content="Turn on" Click="Agent_Click" />
+            </tk:SettingsCard>
+        </StackPanel>
+    </controls:ToolView>
+</local:ToolPage>

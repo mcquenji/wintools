@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.HostsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool" Title="Hosts file" Description="Decide on this PC which address a name leads to, for example for a website you are building. Turn an entry off to keep it for later.">
+        <controls:ToolView.Actions>
+            <Button Style="{ThemeResource AccentButtonStyle}" Click="Add_Click" AutomationProperties.Name="Add entry">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                    <TextBlock Text="Add entry" />
+                </StackPanel>
+            </Button>
+        </controls:ToolView.Actions>
+        <controls:ToolView.Toolbar>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="360" />
+                </Grid.ColumnDefinitions>
+                <AutoSuggestBox x:Name="FilterBox" PlaceholderText="Filter by name or address" QueryIcon="Find" AutomationProperties.Name="Filter entries" TextChanged="Filter_Changed" />
+            </Grid>
+        </controls:ToolView.Toolbar>
+
+        <ItemsRepeater x:Name="Rows">
+            <ItemsRepeater.Layout>
+                <StackLayout Spacing="4" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="pages:HostRow">
+                    <tk:SettingsCard Header="{x:Bind Name}" Description="{x:Bind Description}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind Edit}" AutomationProperties.Name="{x:Bind EditName}" ToolTipService.ToolTip="Edit">
+                                <FontIcon Glyph="&#xE70F;" FontSize="16" /></Button>
+                            <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind Delete}" AutomationProperties.Name="{x:Bind DeleteName}" ToolTipService.ToolTip="Delete">
+                                <FontIcon Glyph="&#xE74D;" FontSize="16" /></Button>
+                            <ToggleSwitch Style="{StaticResource RowSwitchStyle}" IsOn="{x:Bind IsOn, Mode=TwoWay}" IsEnabled="{x:Bind CanSwitch, Mode=OneWay}" AutomationProperties.Name="{x:Bind Name}" />
+                        </StackPanel>
+                    </tk:SettingsCard>
+                </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
+    </controls:ToolView>
+</local:ToolPage>

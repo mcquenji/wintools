@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.SshConnectionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool">
+        <controls:ToolView.Toolbar>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="360" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <AutoSuggestBox x:Name="FilterBox" PlaceholderText="Filter connections" QueryIcon="Find" AutomationProperties.Name="Filter connections" TextChanged="Filter_Changed" />
+                <Button Grid.Column="1" Style="{ThemeResource AccentButtonStyle}" Click="Add_Click" AutomationProperties.Name="Add connection">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="14" />
+                        <TextBlock Text="Add connection" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </controls:ToolView.Toolbar>
+
+        <ItemsRepeater x:Name="Rows">
+            <ItemsRepeater.Layout>
+                <StackLayout Spacing="4" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="pages:SshHostRow">
+                    <tk:SettingsCard Description="{x:Bind Description}">
+                        <tk:SettingsCard.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                <controls:Badge Text="{x:Bind Status, Mode=OneWay}" Tone="{x:Bind Tone, Mode=OneWay}" />
+                            </StackPanel>
+                        </tk:SettingsCard.Header>
+                        <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE977;" /></tk:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind local:Format.VisibleIf(IsEditable)}">
+                            <Button Content="Connect" Click="{x:Bind Connect}" AutomationProperties.Name="{x:Bind ConnectName}" />
+                            <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind Edit}" AutomationProperties.Name="{x:Bind EditName}" ToolTipService.ToolTip="Edit">
+                                <FontIcon Glyph="&#xE70F;" FontSize="16" /></Button>
+                            <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind More}" AutomationProperties.Name="{x:Bind MoreName}" ToolTipService.ToolTip="More">
+                                <FontIcon Glyph="&#xE712;" FontSize="16" /></Button>
+                        </StackPanel>
+                    </tk:SettingsCard>
+                </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
+    </controls:ToolView>
+</local:ToolPage>

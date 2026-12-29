@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.AdaptersPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool">
+        <StackPanel Spacing="4">
+            <tk:SettingsExpander x:Name="TestExpander" Header="Test the connection" Description="Checks the way from this PC to your router and the internet, and whether website names are found.">
+                <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xEC4A;" /></tk:SettingsExpander.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <ProgressRing x:Name="TestRing" Visibility="{x:Bind local:Format.VisibleIf(TestRing.IsActive), Mode=OneWay}" Width="20" Height="20" IsActive="False" />
+                    <Button x:Name="TestButton" Content="Test" Click="Test_Click" />
+                </StackPanel>
+                <tk:SettingsExpander.ItemTemplate>
+                    <DataTemplate x:DataType="pages:TestRow">
+                        <tk:SettingsCard Header="{x:Bind Name}" Description="{x:Bind Description}">
+                            <controls:Badge Text="{x:Bind Result}" Tone="{x:Bind Tone}" />
+                        </tk:SettingsCard>
+                    </DataTemplate>
+                </tk:SettingsExpander.ItemTemplate>
+            </tk:SettingsExpander>
+            <tk:SettingsCard Header="Forget saved website addresses" Description="Helps when a website has moved but still opens at its old place. Also known as flushing the DNS cache.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE81C;" /></tk:SettingsCard.HeaderIcon>
+                <Button Content="Forget" Click="Flush_Click" />
+            </tk:SettingsCard>
+
+            <TextBlock Text="Adapters" Style="{StaticResource GroupHeaderStyle}" />
+            <ItemsRepeater x:Name="Rows">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="4" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="pages:AdapterRow">
+                        <tk:SettingsExpander Description="{x:Bind Description}" IsExpanded="{x:Bind IsMain}" ItemsSource="{x:Bind Details}">
+                            <tk:SettingsExpander.Header>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{x:Bind Name}" />
+                                    <controls:Badge Text="{x:Bind Status}" Tone="{x:Bind Tone}" />
+                                </StackPanel>
+                            </tk:SettingsExpander.Header>
+                            <tk:SettingsExpander.HeaderIcon><FontIcon Glyph="{x:Bind Glyph}" /></tk:SettingsExpander.HeaderIcon>
+                            <Button Content="{x:Bind DnsText}" Click="{x:Bind ChooseDns}" Visibility="{x:Bind local:Format.VisibleIf(CanSetDns)}" AutomationProperties.Name="{x:Bind DnsName}" />
+                            <tk:SettingsExpander.ItemTemplate>
+                                <DataTemplate x:DataType="pages:DetailRow">
+                                    <tk:SettingsCard Header="{x:Bind Name}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{x:Bind Value}" IsTextSelectionEnabled="True" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind CopyValue}" AutomationProperties.Name="{x:Bind CopyName}" ToolTipService.ToolTip="Copy">
+                                                <FontIcon Glyph="&#xE8C8;" FontSize="16" /></Button>
+                                        </StackPanel>
+                                    </tk:SettingsCard>
+                                </DataTemplate>
+                            </tk:SettingsExpander.ItemTemplate>
+                        </tk:SettingsExpander>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </StackPanel>
+    </controls:ToolView>
+</local:ToolPage>

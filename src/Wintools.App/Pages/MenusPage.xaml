@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.MenusPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool" Title="Right-click menu" Description="Turn off what apps have added to the menu you get when you right-click files and folders.">
+        <controls:ToolView.Toolbar>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="360" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <AutoSuggestBox x:Name="FilterBox" PlaceholderText="Filter by name" QueryIcon="Find" AutomationProperties.Name="Filter menu entries" TextChanged="Filter_Changed" />
+                <ComboBox x:Name="ShowBox" Grid.Column="1" MinWidth="150" SelectedIndex="0" AutomationProperties.Name="Which entries to show" SelectionChanged="Show_Changed">
+                    <ComboBoxItem Content="From your apps" />
+                    <ComboBoxItem Content="Turned off" />
+                    <ComboBoxItem Content="Parts of Windows too" />
+                </ComboBox>
+            </Grid>
+        </controls:ToolView.Toolbar>
+
+        <StackPanel Spacing="4">
+            <InfoBar x:Name="RestartBar" IsOpen="False" Severity="Informational" Message="Some changes show up after File Explorer has restarted. Its windows close, and the taskbar is gone for a moment.">
+                <InfoBar.ActionButton>
+                    <Button x:Name="RestartButton" Content="Restart File Explorer" Click="Restart_Click" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <tk:SettingsCard Header="Show the full menu right away" Description="Like in Windows 10, without “Show more options” in between.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8FD;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="ClassicSwitch" Style="{StaticResource RowSwitchStyle}" Toggled="Classic_Toggled" AutomationProperties.Name="Show the full menu right away" />
+            </tk:SettingsCard>
+            <TextBlock Text="Entries" Style="{StaticResource GroupHeaderStyle}" />
+            <TextBlock x:Name="NothingText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <ItemsRepeater x:Name="Rows">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="4" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="pages:MenuRow">
+                        <tk:SettingsCard Header="{x:Bind Name}" Description="{x:Bind Description}" HeaderIcon="{x:Bind local:Icons.For(Program, Glyph)}">
+                            <ToggleSwitch Style="{StaticResource RowSwitchStyle}" IsOn="{x:Bind IsOn, Mode=TwoWay}" IsEnabled="{x:Bind CanSwitch, Mode=OneWay}" AutomationProperties.Name="{x:Bind Name}" />
+                        </tk:SettingsCard>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </StackPanel>
+    </controls:ToolView>
+</local:ToolPage>

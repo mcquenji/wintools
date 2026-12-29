@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.SignInPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool" Title="Sign-in" Description="Choose when Windows asks who you are.">
+        <StackPanel Spacing="4">
+            <InfoBar x:Name="ReadableBar" IsOpen="False" IsClosable="False" Severity="Warning" Title="Your password is stored where every app can read it" Margin="0,0,0,8"
+                     Message="Another tool turned on automatic sign-in that way. Turn it off and on again here, and Windows keeps the password protected.">
+            </InfoBar>
+            <tk:SettingsCard x:Name="AutoCard" Header="Sign in automatically">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE7E8;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="AutoSwitch" Style="{StaticResource RowSwitchStyle}" Toggled="Auto_Toggled" AutomationProperties.Name="Sign in automatically" />
+            </tk:SettingsCard>
+            <tk:SettingsCard x:Name="SleepCard" Header="Ask after sleep" Description="Ask for your PIN or password when the PC wakes up.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE708;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="SleepSwitch" Style="{StaticResource RowSwitchStyle}" Toggled="Sleep_Toggled" AutomationProperties.Name="Ask after sleep" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Show the lock screen first" Description="The picture with the clock. Without it you get straight to your PIN or password.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE72E;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="LockScreenSwitch" Style="{StaticResource RowSwitchStyle}" Toggled="LockScreen_Toggled" AutomationProperties.Name="Show the lock screen first" />
+            </tk:SettingsCard>
+            <tk:SettingsCard Header="Reopen my apps" Description="Open the apps again that were running when you signed out or restarted, if they support it.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE81C;" /></tk:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="AppsSwitch" Style="{StaticResource RowSwitchStyle}" Toggled="Apps_Toggled" AutomationProperties.Name="Reopen my apps" />
+            </tk:SettingsCard>
+
+            <TextBlock Text="In the Settings app" Style="{StaticResource GroupHeaderStyle}" />
+            <tk:SettingsCard Header="PIN, fingerprint and face" Description="Windows only lets you change these in its own settings." IsClickEnabled="True" Click="Options_Click" ActionIconToolTip="Open the Settings app">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE928;" /></tk:SettingsCard.HeaderIcon>
+                <tk:SettingsCard.ActionIcon><FontIcon Glyph="&#xE8A7;" /></tk:SettingsCard.ActionIcon>
+            </tk:SettingsCard>
+        </StackPanel>
+    </controls:ToolView>
+</local:ToolPage>

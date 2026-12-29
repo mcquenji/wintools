@@ -1,0 +1,69 @@
+name: Release
+
+# Every push to main that touches the app becomes a release. Installed copies find it on GitHub and update themselves.
+on:
+  push:
+    branches: [main]
+    paths: [src/**, tests/**, scripts/**, .config/**, Directory.Build.props, global.json, .github/workflows/release.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # Installed copies can only find releases of a public repository.
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet run --project tests/Wintools.Core.Tests
+
+      - name: Raise version and changelog
+        id: version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npx --yes commit-and-tag-version@12
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "version=$((Get-Content version.txt -Raw).Trim())" >> $env:GITHUB_OUTPUT
+
+      - name: Fetch the previous release as the base for a delta update
+        run: |
+          dotnet tool restore
+          gh release view --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) { dotnet vpk download github --repoUrl $env:REPO --token $env:GH_TOKEN --outputDir artifacts/releases }
+          else { $global:LASTEXITCODE = 0 }
+
+      - name: Build and pack
+        run: ./scripts/pack.ps1 -Version ${{ steps.version.outputs.version }}
+
+      # Only now, so that a failed build leaves no version without a download.
+      - name: Publish
+        run: |
+          git push --follow-tags origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $v = '${{ steps.version.outputs.version }}'
+          dotnet vpk upload github --repoUrl $env:REPO --token $env:GH_TOKEN --outputDir artifacts/releases --publish --releaseName "Wintools $v" --tag "v$v"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # The newest section of the changelog without its heading, which is the name of the release already.
+          ((Get-Content CHANGELOG.md -Raw) -split '(?m)^##+ (?=\[?\d)')[1] -replace '^.*\n' | Set-Content notes.md
+          gh release edit "v$v" --notes-file notes.md

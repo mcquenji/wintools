@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<StackPanel
+    x:Class="Wintools.Pages.VariableEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    Spacing="16" Width="540">
+
+    <TextBox x:Name="NameBox" Header="Name" IsSpellCheckEnabled="False" TextChanged="Name_Changed" />
+    <InfoBar x:Name="ExistsBar" Visibility="Collapsed" IsOpen="True" IsClosable="False" Severity="Informational" />
+
+    <TextBox x:Name="ValueBox" Header="Value" IsSpellCheckEnabled="False" TextWrapping="Wrap" AcceptsReturn="False" MaxHeight="160" />
+
+    <StackPanel x:Name="ListPanel" Spacing="8" Visibility="Collapsed">
+        <TextBlock Text="Entries" />
+        <ItemsControl x:Name="EntryRows">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="pages:EntryRow">
+                    <Grid ColumnSpacing="4" Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox IsChecked="{x:Bind IsOn, Mode=TwoWay}" MinWidth="0" Margin="0,0,4,0" AutomationProperties.Name="{x:Bind Text, Mode=OneWay}"
+                                  ToolTipService.ToolTip="Untick to turn this entry off and keep it for later" />
+                        <TextBox Grid.Column="1" Text="{x:Bind Text, Mode=TwoWay}" IsSpellCheckEnabled="False" AutomationProperties.Name="Entry" />
+                        <FontIcon Grid.Column="2" Glyph="&#xE7BA;" FontSize="16" Margin="4,0" Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                  Visibility="{x:Bind local:Format.VisibleIf(IsMissing), Mode=OneWay}" ToolTipService.ToolTip="This folder does not exist" AutomationProperties.Name="This folder does not exist" />
+                        <Button Grid.Column="3" Style="{StaticResource RowButtonStyle}" Click="{x:Bind More}" ToolTipService.ToolTip="More" AutomationProperties.Name="More for this entry">
+                            <FontIcon Glyph="&#xE712;" FontSize="16" /></Button>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Add folder…" Click="AddFolder_Click" />
+            <Button Content="Add entry" Click="AddEntry_Click" />
+            <Button x:Name="CleanButton" Content="Turn off missing folders" Click="Clean_Click" Visibility="Collapsed" />
+        </StackPanel>
+    </StackPanel>
+
+    <RadioButtons x:Name="ScopeButtons" Header="Who can use it" MaxColumns="2">
+        <RadioButton Content="Only me" />
+        <RadioButton Content="All users of this PC" />
+    </RadioButtons>
+</StackPanel>

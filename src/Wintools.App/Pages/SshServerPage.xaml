@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.SshServerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool">
+        <StackPanel Spacing="4">
+            <tk:SettingsCard x:Name="InstallCard" Header="Sign in to this PC from other devices" Description="Windows needs its SSH server for this. It is a free part of Windows and takes a few minutes to install.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE896;" /></tk:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <ProgressRing x:Name="InstallRing" Visibility="{x:Bind local:Format.VisibleIf(InstallRing.IsActive), Mode=OneWay}" Width="20" Height="20" IsActive="False" />
+                    <Button x:Name="InstallButton" Content="Install" Style="{ThemeResource AccentButtonStyle}" Click="Install_Click" />
+                </StackPanel>
+            </tk:SettingsCard>
+
+            <StackPanel x:Name="ServerPanel" Spacing="4">
+                <tk:SettingsCard x:Name="OnCard" Header="Sign in to this PC from other devices">
+                    <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE977;" /></tk:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <ProgressRing x:Name="BusyRing" Visibility="{x:Bind local:Format.VisibleIf(BusyRing.IsActive), Mode=OneWay}" Width="20" Height="20" IsActive="False" />
+                        <ToggleSwitch x:Name="OnSwitch" Style="{StaticResource RowSwitchStyle}" Toggled="On_Toggled" AutomationProperties.Name="Sign in to this PC from other devices" />
+                    </StackPanel>
+                </tk:SettingsCard>
+                <tk:SettingsCard Header="Allow passwords" Description="Without this only the keys below work, which is a lot safer. Add a key first, or you lock yourself out.">
+                    <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8D7;" /></tk:SettingsCard.HeaderIcon>
+                    <ToggleSwitch x:Name="PasswordSwitch" Style="{StaticResource RowSwitchStyle}" Toggled="Password_Toggled" AutomationProperties.Name="Allow passwords" />
+                </tk:SettingsCard>
+                <tk:SettingsCard Header="Port" Description="22 is the usual one. Wintools opens the firewall for it in private networks.">
+                    <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE968;" /></tk:SettingsCard.HeaderIcon>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="PortButton" Content="Save" Click="Port_Click" Visibility="Collapsed" />
+                        <NumberBox x:Name="PortBox" Minimum="1" Maximum="65535" Width="100" ValueChanged="Port_Changed" AutomationProperties.Name="Port" />
+                    </StackPanel>
+                </tk:SettingsCard>
+
+                <Grid Margin="0,20,0,4">
+                    <TextBlock Text="Keys that may sign in" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                    <Button x:Name="AddKeyButton" Content="Add key" HorizontalAlignment="Right" Click="AddKey_Click" />
+                </Grid>
+                <tk:SettingsCard x:Name="LockedCard" Header="The list is protected" Description="Your account is an administrator, so Windows only shows the list with your permission.">
+                    <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEA18;" /></tk:SettingsCard.HeaderIcon>
+                    <Button Content="Show keys" Click="ShowKeys_Click" />
+                </tk:SettingsCard>
+                <TextBlock x:Name="NoKeysText" Text="No keys yet. Add the public key of the device you want to sign in from." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <ItemsRepeater x:Name="Rows">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="4" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="pages:AllowedKeyRow">
+                            <tk:SettingsCard Header="{x:Bind Name}" Description="{x:Bind Description}">
+                                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8D7;" /></tk:SettingsCard.HeaderIcon>
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind Remove}" AutomationProperties.Name="{x:Bind RemoveName}" ToolTipService.ToolTip="Remove">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="16" /></Button>
+                                    <ToggleSwitch Style="{StaticResource RowSwitchStyle}" IsOn="{x:Bind IsOn, Mode=TwoWay}" IsEnabled="{x:Bind CanSwitch, Mode=OneWay}" AutomationProperties.Name="{x:Bind Name}" />
+                                </StackPanel>
+                            </tk:SettingsCard>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </StackPanel>
+        </StackPanel>
+    </controls:ToolView>
+</local:ToolPage>

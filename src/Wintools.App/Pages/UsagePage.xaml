@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.UsagePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool">
+        <StackPanel Spacing="4">
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="16">
+                <StackPanel Spacing="16">
+                    <StackPanel Orientation="Horizontal" Spacing="40">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Rectangle Width="12" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource ReceivedBrush}" />
+                                <TextBlock Text="Download" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="ReceivedNow" Style="{StaticResource SubtitleTextBlockStyle}" Text="–" />
+                            <TextBlock x:Name="ReceivedTotal" Style="{StaticResource SecondaryTextStyle}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Rectangle Width="12" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource SentBrush}" />
+                                <TextBlock Text="Upload" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <TextBlock x:Name="SentNow" Style="{StaticResource SubtitleTextBlockStyle}" Text="–" />
+                            <TextBlock x:Name="SentTotal" Style="{StaticResource SecondaryTextStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <controls:TrafficChart x:Name="Chart" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="AppsHeader" Text="Apps" Style="{StaticResource GroupHeaderStyle}" />
+            <tk:SettingsCard x:Name="PermissionCard" Header="See which apps use the network"
+                             Description="Windows only tells administrators, so it asks for your permission once. Wintools sees how much each app transfers, not what.">
+                <tk:SettingsCard.HeaderIcon><FontIcon Glyph="&#xEA18;" /></tk:SettingsCard.HeaderIcon>
+                <Button x:Name="MeasureButton" Content="Show apps" Click="Measure_Click" />
+            </tk:SettingsCard>
+            <TextBlock x:Name="WaitingText" Text="Waiting for an app to use the network…" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed" />
+            <ItemsRepeater x:Name="Rows">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="4" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="pages:UsageRow">
+                        <tk:SettingsCard Header="{x:Bind Name}" Description="{x:Bind Total, Mode=OneWay}" HeaderIcon="{x:Bind local:Icons.For(Program, Glyph)}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="96" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind Received, Mode=OneWay}" HorizontalAlignment="Right" />
+                                    <TextBlock Text="down" Style="{StaticResource SecondaryTextStyle}" HorizontalAlignment="Right" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{x:Bind Sent, Mode=OneWay}" HorizontalAlignment="Right" />
+                                    <TextBlock Text="up" Style="{StaticResource SecondaryTextStyle}" HorizontalAlignment="Right" />
+                                </StackPanel>
+                            </Grid>
+                        </tk:SettingsCard>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </StackPanel>
+    </controls:ToolView>
+</local:ToolPage>

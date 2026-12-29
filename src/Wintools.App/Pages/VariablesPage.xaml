@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:ToolPage
+    x:Class="Wintools.Pages.VariablesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Wintools"
+    xmlns:controls="using:Wintools.Controls"
+    xmlns:pages="using:Wintools.Pages"
+    xmlns:tk="using:CommunityToolkit.WinUI.Controls">
+
+    <controls:ToolView x:Name="Tool" Title="Variables"
+                       Description="Settings that apps and command line tools read, also called environment variables. Turn one off to keep it for later. Apps notice changes the next time they start.">
+        <controls:ToolView.Actions>
+            <Button Style="{ThemeResource AccentButtonStyle}" Click="Add_Click" AutomationProperties.Name="Add variable">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                    <TextBlock Text="Add variable" />
+                </StackPanel>
+            </Button>
+        </controls:ToolView.Actions>
+        <controls:ToolView.Toolbar>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="360" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <AutoSuggestBox x:Name="FilterBox" PlaceholderText="Filter by name or value" QueryIcon="Find" AutomationProperties.Name="Filter variables" TextChanged="Filter_Changed" />
+                <ComboBox x:Name="ScopeBox" Grid.Column="1" MinWidth="150" SelectedIndex="0" AutomationProperties.Name="Which variables to show" SelectionChanged="Scope_Changed">
+                    <ComboBoxItem Content="All variables" />
+                    <ComboBoxItem Content="Only mine" />
+                    <ComboBoxItem Content="For all users" />
+                    <ComboBoxItem Content="Turned off" />
+                </ComboBox>
+            </Grid>
+        </controls:ToolView.Toolbar>
+
+        <ItemsRepeater x:Name="Rows">
+            <ItemsRepeater.Layout>
+                <StackLayout Spacing="4" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="pages:VariableRow">
+                    <tk:SettingsCard>
+                        <tk:SettingsCard.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                <controls:Badge Text="{x:Bind ScopeBadge}" />
+                                <controls:Badge Text="{x:Bind OffBadge}" />
+                                <controls:Badge Text="{x:Bind MissingBadge, Mode=OneWay}" Tone="Warning" />
+                            </StackPanel>
+                        </tk:SettingsCard.Header>
+                        <tk:SettingsCard.Description>
+                            <TextBlock Text="{x:Bind ShownValue, Mode=OneWay}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
+                        </tk:SettingsCard.Description>
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind ToggleSecret}" Visibility="{x:Bind local:Format.VisibleIf(IsSecret)}"
+                                    AutomationProperties.Name="{x:Bind SecretName}" ToolTipService.ToolTip="Show or hide the value"><FontIcon Glyph="&#xE7B3;" FontSize="16" /></Button>
+                            <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind Edit}" AutomationProperties.Name="{x:Bind EditName}" ToolTipService.ToolTip="Edit">
+                                <FontIcon Glyph="&#xE70F;" FontSize="16" /></Button>
+                            <Button Style="{StaticResource RowButtonStyle}" Click="{x:Bind More}" AutomationProperties.Name="{x:Bind MoreName}" ToolTipService.ToolTip="More">
+                                <FontIcon Glyph="&#xE712;" FontSize="16" /></Button>
+                            <ToggleSwitch Style="{StaticResource RowSwitchStyle}" IsOn="{x:Bind IsOn, Mode=TwoWay}" IsEnabled="{x:Bind CanSwitch, Mode=OneWay}"
+                                          AutomationProperties.Name="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind SwitchHint}" />
+                        </StackPanel>
+                    </tk:SettingsCard>
+                </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
+    </controls:ToolView>
+</local:ToolPage>
