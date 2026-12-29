@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wintools</title>
+<meta name="description" content="The Windows settings you have to dig for, in one app: variables, startup apps, services, network, SSH, sign-in, the right-click menu and the hosts file.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="https://wintools.mcquenji.dev/">
+<meta property="og:title" content="Wintools">
+<meta property="og:description" content="The Windows settings you have to dig for, in one app.">
+<meta property="og:url" content="https://wintools.mcquenji.dev/">
+<meta property="og:image" content="https://wintools.mcquenji.dev/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face { font-family: Gabarito; src: url(gabarito.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+:root {
+  color-scheme: light dark;
+  --sky: #A6D0F7; --horizon: #E3F1FD;
+  --hill: #8CC152; --hill-low: #3C7422;
+  --page: #FFFFFF; --ink: #13233F; --soft: #4A5A75; --line: #D5DEEA;
+  --indigo: #2A46C4; --on-indigo: #FFFFFF; --picked: #E8EDFC;
+  /* the Wintools window */
+  --mica: #F3F3F3; --card: #FBFBFB; --card-line: #E5E5E5; --win-text: #1B1B1B; --win-soft: #5F5F5F; --accent: #005FB8; --knob: #FFFFFF; --off: #868686;
+  --shadow: 0 2px 6px rgba(10, 30, 60, .18), 0 24px 48px rgba(10, 30, 60, .28);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sky: #0C1A3A; --horizon: #294A80;
+    --hill: #35602A; --hill-low: #17301A;
+    --page: #0E1830; --ink: #EAF1FC; --soft: #A9B8D2; --line: #2A3858;
+    --indigo: #A9BBFF; --on-indigo: #0E1A4A; --picked: #1D2B52;
+    --mica: #202020; --card: #2B2B2B; --card-line: #1D1D1D; --win-text: #FFFFFF; --win-soft: #C5C5C5; --accent: #4CC2FF; --knob: #000000; --off: #9A9A9A;
+    --shadow: 0 2px 6px rgba(0, 0, 0, .4), 0 24px 48px rgba(0, 0, 0, .5);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3, .brand { font-family: Gabarito, "Segoe UI", system-ui, sans-serif; font-weight: 600; line-height: 1.08; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+a { color: var(--indigo); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+.wrap { width: min(1120px, 100% - 48px); margin: 0 auto; }
+
+/* The hill */
+.hero { position: relative; isolation: isolate; overflow: hidden; padding: 28px 0 56px; background: linear-gradient(var(--sky), var(--horizon) 62%); }
+.land { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; width: 100%; height: 545px; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+.brand img { width: 32px; height: 32px; }
+h1 { font-size: clamp(38px, 6.2vw, 72px); letter-spacing: -.015em; max-width: 15em; margin-top: 56px; }
+.lead { font-size: 20px; max-width: 35em; margin-top: 20px; }
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 28px; }
+.get > a:not(.download) { color: var(--ink); }
+.download { display: inline-block; padding: 12px 22px; border-radius: 6px; background: var(--indigo); color: var(--on-indigo); font-weight: 600; text-decoration: none; }
+.download:hover { filter: brightness(1.1); }
+.fine { font-size: 15px; margin-top: 12px; }
+
+/* Both windows show the same variables */
+.stage { display: grid; grid-template-columns: 440px minmax(0, 1fr); align-items: end; margin-top: 56px; }
+.old, .new { border-radius: 8px; box-shadow: var(--shadow); }
+.old { align-self: end; margin-bottom: -20px; padding: 0 11px 12px; background: #F0F0F0; color: #000; font: 12px/1.3 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+.old header { display: flex; justify-content: space-between; align-items: center; height: 32px; margin: 0 -11px 10px; padding: 0 28px 0 11px; background: #FFF; }
+.group { position: relative; border: 1px solid #DCDCDC; padding: 16px 10px 10px; }
+.group > span { position: absolute; top: -8px; left: 8px; padding: 0 3px; background: #F0F0F0; }
+.old table { display: block; width: 100%; height: 146px; border: 1px solid #7A7A7A; background: #FFF; border-spacing: 0; overflow: hidden; }
+.old tbody, .old thead { display: block; }
+.old tr { display: grid; grid-template-columns: 38% 62%; }
+.old th, .old td { padding: 3px 6px; font-weight: 400; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.old th { border-right: 1px solid #E5E5E5; border-bottom: 1px solid #E5E5E5; }
+.old tr.leaving { background: #0078D7; color: #FFF; }
+.old tr[hidden] { display: none; }
+.push { display: flex; justify-content: flex-end; gap: 7px; margin-top: 10px; }
+.push span { width: 75px; padding: 3px 0; border: 1px solid #ADADAD; background: #E1E1E1; text-align: center; }
+
+.new { position: relative; margin-left: -16px; padding: 0 20px 20px; background: var(--mica); color: var(--win-text); font-size: 14px; line-height: 1.35; }
+.new header { display: flex; align-items: center; gap: 12px; height: 44px; font-size: 12px; }
+.new header img { width: 16px; height: 16px; }
+.new header svg { margin-left: auto; width: 96px; height: 12px; }
+.new h2 { font: 600 26px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 8px 0 14px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 16px; margin-top: 4px; border: 1px solid var(--card-line); border-radius: 4px; background: var(--card); cursor: pointer; }
+.row small { display: block; font-size: 12px; color: var(--win-soft); overflow-wrap: anywhere; }
+.row input { appearance: none; flex: none; position: relative; width: 40px; height: 20px; margin: 0; border: 1px solid var(--off); border-radius: 10px; cursor: pointer; transition: background .15s; }
+.row input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--off); transition: transform .15s, background .15s; }
+.row input:checked { background: var(--accent); border-color: var(--accent); }
+.row input:checked::after { background: var(--knob); transform: translateX(20px); }
+.row input:focus-visible { outline-color: var(--win-text); border-radius: 10px; }
+.says { margin: 48px 0 0; color: #FFF; font-size: 18px; min-height: 1.6em; }
+
+main section { padding: 88px 0 0; }
+main h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.01em; }
+
+/* Pages of the app */
+.pages { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0 48px; margin-top: 36px; }
+[role=tablist] { display: flex; flex-direction: column; gap: 2px; margin-left: -14px; }
+[role=tab] { padding: 9px 14px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+[role=tab]:hover { background: var(--picked); }
+[role=tab][aria-selected=true] { background: var(--picked); font-weight: 600; box-shadow: inset 3px 0 var(--indigo); }
+.where { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; min-height: 7.4em; }
+.where h3 { font-size: 19px; margin-bottom: 6px; }
+.where p { color: var(--soft); }
+.shot { display: block; width: 100%; height: auto; aspect-ratio: 1184 / 791; border: 1px solid var(--line); border-radius: 8px; }
+
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 36px 64px; margin-top: 32px; }
+.facts h3 { font-size: 21px; margin-bottom: 8px; }
+.facts p, .install p { color: var(--soft); max-width: 34em; }
+.install p { margin: 14px 0 26px; }
+.made { margin-top: 88px; color: var(--soft); }
+footer { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 24px; padding: 24px 0 40px; border-top: 1px solid var(--line); font-size: 15px; }
+
+@media (max-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr); margin-top: 40px; }
+  .old { width: min(430px, 94%); margin-bottom: 0; }
+  .old table { height: 112px; }
+  .new { margin: -12px 0 0; }
+  .old > .push { display: none; }
+  .says { margin-top: 24px; }
+  .land { height: 620px; }
+  .pages { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  [role=tablist] { flex-flow: row wrap; margin: 0; }
+  [role=tab] { padding: 6px 12px; }
+  [role=tab][aria-selected=true] { box-shadow: none; background: var(--indigo); color: var(--on-indigo); }
+}
+@media (max-width: 640px) {
+  .wrap { width: calc(100% - 32px); }
+  h1 { margin-top: 36px; }
+  .lead { font-size: 18px; }
+  .new { padding: 0 12px 12px; }
+  main section { padding-top: 64px; }
+  .where, .facts { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .facts { gap: 28px; }
+  .where { min-height: 0; margin-bottom: 24px; }
+  .shot { aspect-ratio: 464 / 791; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <svg class="land" viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hill)"/><stop offset=".85" stop-color="var(--hill-low)"/></linearGradient></defs>
+    <path d="M0 178C230 150 470 12 800 10c170 0 290 38 400 74V400H0z" fill="url(#g)"/>
+  </svg>
+  <div class="wrap">
+    <div class="brand"><img src="favicon.svg" alt="">Wintools</div>
+    <h1>The Windows settings you have to dig for, in one app</h1>
+    <p class="lead">Turn off a variable, a startup app or a menu entry without deleting it. Turn it back on whenever you need it.</p>
+    <div class="get">
+      <a class="download" href="https://github.com/mcquenji/wintools/releases/latest/download/McQuenji.Wintools-win-Setup.exe">Download for Windows</a>
+      <a href="https://github.com/mcquenji/wintools">Source on GitHub</a>
+    </div>
+    <p class="fine">Free, for Windows 11 on 64-bit PCs. 97 MB.</p>
+
+    <div class="stage">
+      <div class="old" aria-hidden="true">
+        <header>Environment Variables<svg width="10" height="10" viewBox="0 0 10 10" stroke="#000" fill="none"><path d="M0 0l10 10M10 0L0 10"/></svg></header>
+        <div class="group"><span>User variables for alex</span>
+          <table><thead><tr><th>Variable</th><th>Value</th></tr></thead><tbody id="old"></tbody></table>
+          <div class="push"><span>New...</span><span>Edit...</span><span>Delete</span></div>
+        </div>
+        <div class="push"><span>OK</span><span>Cancel</span></div>
+      </div>
+      <div class="new" role="group" aria-label="Try it: variables in Wintools">
+        <header><img src="favicon.svg" alt="">Wintools<svg viewBox="0 0 96 12" fill="none" stroke="currentColor" aria-hidden="true"><path d="M0 6h10M43.500 1.500h9v9h-9zM86 1l10 10M96 1L86 11"/></svg></header>
+        <h2>Variables</h2>
+        <div id="new"></div>
+      </div>
+    </div>
+    <p class="says" id="says" aria-live="polite">Flip a switch and watch the old dialog.</p>
+  </div>
+</div>
+
+<main class="wrap">
+  <section>
+    <h2>Eight places, now in one window</h2>
+    <div class="pages">
+      <div role="tablist" aria-label="Pages of Wintools" id="tabs"></div>
+      <div role="tabpanel" id="panel" aria-labelledby="tab-0">
+        <div class="where">
+          <div><h3>In Windows</h3><p id="before"></p></div>
+          <div><h3>In Wintools</h3><p id="after"></p></div>
+        </div>
+        <picture id="picture"></picture>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What it does to your PC</h2>
+    <div class="facts">
+      <div><h3>It asks before it changes the whole PC</h3><p>Wintools never runs as administrator. When a change needs those rights, Windows asks for your permission, once each time you use the app.</p></div>
+      <div><h3>What you turn off is not lost</h3><p>Variables you turned off wait in a file on your PC. It stays there even if you uninstall Wintools.</p></div>
+      <div><h3>Windows sees the same</h3><p>Startup apps are turned off the way Windows does it, so Task Manager and the Settings app show the same state.</p></div>
+      <div><h3>No account, no tracking</h3><p>Your settings stay on your PC. Updates come from GitHub and install themselves.</p></div>
+    </div>
+  </section>
+
+  <section class="install">
+    <h2>Windows warns you the first time</h2>
+    <p>Wintools is not signed, so Windows shows a blue warning when you open the installer. Click “More info”, then “Run anyway”.</p>
+    <a class="download" href="https://github.com/mcquenji/wintools/releases/latest/download/McQuenji.Wintools-win-Setup.exe">Download for Windows</a>
+  </section>
+
+  <p class="made">Wintools is vibe coded: an AI wrote the app and this page, and a human told it what to build.</p>
+  <footer><a href="https://github.com/mcquenji/wintools">Source on GitHub</a><a href="https://github.com/mcquenji/wintools/issues">Report a problem</a></footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// The two windows
+const variables = [['EDITOR', 'code --wait'], ['HTTP_PROXY', 'http://proxy.contoso.com:8080'], ['JAVA_HOME', 'C:\\Program Files\\Java\\jdk-21'], ['NODE_ENV', 'development']];
+let touched = false;
+variables.forEach(([name, value]) => {
+  const line = $('old').insertRow();
+  line.insertCell().textContent = name;
+  line.insertCell().textContent = value;
+  const row = document.createElement('label');
+  row.className = 'row';
+  row.innerHTML = '<span><span></span><small></small></span><input type="checkbox" role="switch" checked>';
+  row.querySelector('span span').textContent = name;
+  row.querySelector('small').textContent = value;
+  const box = row.querySelector('input');
+  box.addEventListener('click', () => touched = true);
+  box.addEventListener('change', () => {
+    clearTimeout(line.timer);
+    if (box.checked) {
+      line.hidden = false;
+      line.className = '';
+      $('says').textContent = `${name} is back, with the value it had.`;
+    } else {
+      line.className = 'leaving';
+      line.timer = setTimeout(() => line.hidden = true, 450);
+      $('says').textContent = `${name} is off. Windows no longer has it, Wintools keeps it for you.`;
+    }
+  });
+  $('new').append(row);
+});
+// Shows once by itself what a switch does.
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!still) setTimeout(() => { if (!touched) $('new').querySelectorAll('input')[1].click(), touched = true; }, 1600);
+
+// The pages
+const pages = [
+  ['Variables', 'variables', 'Five clicks deep in the Settings app, in a dialog that can only add, edit and delete.', 'Each variable has a switch. Path gets a line for every folder, with a warning when one no longer exists.'],
+  ['Startup', 'startup', 'Spread over Task Manager, the Startup folder, Task Scheduler, Services and the registry.', 'Everything that starts by itself in one list, with a switch for each.'],
+  ['Services', 'services', 'A long list that mixes the services of your apps with hundreds that belong to Windows.', 'The ones from your apps come first. Choose whether they start with Windows, a bit later, when needed or not at all.'],
+  ['Network', 'network-ports', 'Finding the app behind an open port takes a command and then a search in Task Manager.', 'See which apps use your network and which ports are open. Change DNS servers and test your connection.'],
+  ['SSH', 'ssh-connections', 'A settings file without an editor, and commands you have to remember.', 'Save your servers and connect with a click. When you add one, Wintools can create a key and send it there.'],
+  ['Sign-in', 'sign-in', 'Starting without a password takes a hidden tool called netplwiz, and often a registry change before that.', 'Switches for signing in automatically, for the lock screen and for asking after sleep.'],
+  ['Right-click menu', 'menus', 'Apps add entries as they like. Only the registry gets rid of them.', 'Turn off the entries you never use, or get the full menu back without “Show more options”.'],
+  ['Hosts file', 'hosts', 'A text file deep in the Windows folder that Notepad can only save as administrator.', 'Add an entry with a name and an address, and turn it off when you do not need it.'],
+];
+function show(index, focus) {
+  const [name, file, before, after] = pages[index];
+  [...$('tabs').children].forEach((tab, i) => { tab.setAttribute('aria-selected', i === index); tab.tabIndex = i === index ? 0 : -1; });
+  if (focus) $('tabs').children[index].focus();
+  $('panel').setAttribute('aria-labelledby', `tab-${index}`);
+  $('before').textContent = before;
+  $('after').textContent = after;
+  $('picture').innerHTML = `
+    <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="img/${file}-dark-narrow.webp">
+    <source media="(max-width: 640px)" srcset="img/${file}-light-narrow.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="img/${file}-dark.webp">
+    <img class="shot" src="img/${file}-light.webp" alt="The ${name} page of Wintools">`;
+}
+pages.forEach(([name], i) => {
+  const tab = document.createElement('button');
+  tab.id = `tab-${i}`;
+  tab.textContent = name;
+  tab.setAttribute('role', 'tab');
+  tab.setAttribute('aria-controls', 'panel');
+  tab.addEventListener('click', () => show(i));
+  tab.addEventListener('keydown', e => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (step) { e.preventDefault(); show((i + step + pages.length) % pages.length, true); }
+  });
+  $('tabs').append(tab);
+});
+show(1);
+</script>
+</body>
+</html>

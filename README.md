@@ -4,6 +4,9 @@
 
 Puts the settings Windows hides in old dialogs and text files into one modern app.
 
+> [!NOTE]
+> Wintools is entirely vibe coded. An AI agent wrote the code, the icon, the website and this README from the instructions of a human, who did not review the code line by line. It changes Windows settings, so read the code before you trust it with a PC that matters.
+
 - **Variables:** add, edit and turn off environment variables. What is off stays in the list, so one click brings it back. Lists such as `Path` get a line for each entry, with a switch of its own and a warning for missing folders.
 - **Startup:** everything that starts by itself, including scheduled tasks and services that the Settings app does not show.
 - **Services:** which ones run and when they start.
@@ -12,6 +15,12 @@ Puts the settings Windows hides in old dialogs and text files into one modern ap
 - **Sign-in:** start straight to the desktop, ask after sleep, lock screen.
 - **Right-click menu:** turn off what apps have added.
 - **Hosts file:** add entries and turn them on and off.
+
+## Install
+
+Download the installer from [wintools.mcquenji.dev](https://wintools.mcquenji.dev). It needs Windows 11 on a 64-bit PC. The app is not signed, so Windows shows a warning: click "More info", then "Run anyway".
+
+Wintools checks the GitHub releases for updates every six hours and installs them itself.
 
 ## How it works
 
@@ -41,9 +50,14 @@ These environment variables are for tests:
 
 `screenshots.ps1` runs the app on a desktop that is never shown, so it does not disturb anyone at the PC.
 
-A push to `main` that touches the app publishes a release once the repository is public, with the version taken from the commit messages (`feat:`, `fix:`).
+A push to `main` that touches the app publishes a release, with the version taken from the commit messages (`feat:`, `fix:`). A push that touches `site/` deploys the website.
 
 - `src/Wintools.Core`: reads and changes Windows, without any UI
 - `src/Wintools.App`: WinUI 3 app
+- `site`: the website, with pictures taken by `screenshots.ps1`
+
+## License
+
+[MIT](LICENSE). The font on the website is Gabarito, under the [SIL Open Font License](site/gabarito-license.txt).
 
 Created in [T3 Code](https://t3.codes).
