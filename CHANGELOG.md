@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.3](https://github.com/mcquenji/wintools/compare/v0.1.1...v0.1.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* update copies that were installed before the first release ([d0fd2c4](https://github.com/mcquenji/wintools/commit/d0fd2c49896196ba0300a317b8300833c5be15d6))
+
 ## 0.1.1 (2026-12-29)
 
 
